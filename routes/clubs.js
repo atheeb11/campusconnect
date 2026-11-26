@@ -1,14 +1,16 @@
 // ============================================================
-//  routes/clubs.js – Club Management Router
+//  routes/clubs.js  –  Club Management Router
 //  Developer : Mubarak Atheeb | NIM : 20250040223
 //  University: Nusa Putra University
+//  Project   : Midterm – REST API with ExpressJS
 // ============================================================
 
-const express      = require('express');
-const router       = express.Router();
+const express         = require('express');
+const router          = express.Router();
 const { requireAuth } = require('../middleware');
 
-// ─── In-Memory Data Store ────────────────────────────────────
+// ─── In-Memory Data Store ─────────────────────────────────────
+// All club data lives here (no database).
 let clubs = [
   {
     id         : 1,
@@ -57,49 +59,42 @@ let clubs = [
   }
 ];
 
-// Auto-incrementing ID counter
+// Auto-incrementing ID counter (starts after the 5 seed items)
 let nextId = 6;
 
-// ─── Helper: find club by ID ──────────────────────────────────
-const findClub = (id) => clubs.find((c) => c.id === parseInt(id, 10));
+// ─── Helper: build a typed error ──────────────────────────────
+const makeError = (message, status) => {
+  const err    = new Error(message);
+  err.status   = status;
+  return err;
+};
 
-// ─── Required fields for POST / PUT ──────────────────────────
-const REQUIRED_FIELDS = ['name', 'category', 'university', 'description', 'members', 'status'];
+// ─── Validation: required fields for POST / PUT ───────────────
+const REQUIRED = ['name', 'category', 'university', 'description', 'members', 'status'];
 
-// ─── Validation helper ────────────────────────────────────────
 const validate = (body) => {
-  const missing = REQUIRED_FIELDS.filter((f) => body[f] === undefined || body[f] === '');
+  const missing = REQUIRED.filter((f) => body[f] === undefined || body[f] === '');
   if (missing.length > 0) {
-    return { valid: false, missing };
+    throw makeError(`Missing required fields: ${missing.join(', ')}`, 400);
   }
   if (typeof body.members !== 'number' || body.members < 0) {
-    return { valid: false, message: '"members" must be a non-negative number.' };
+    throw makeError('"members" must be a non-negative number.', 400);
   }
-  return { valid: true };
 };
 
 // ============================================================
-//  SPECIFIC / STATIC ROUTES FIRST (before dynamic :id)
+//  SPECIFIC / STATIC ROUTES  (must come before /:id)
 // ============================================================
 
-// ─── GET /clubs/search?name=<query> ──────────────────────────
-// +3 bonus: search by name (case-insensitive)
-router.get('/search', (req, res) => {
+// ─── GET /clubs/search?name=<query>  (+3 bonus) ───────────────
+router.get('/search', (req, res, next) => {
   const { name } = req.query;
-
   if (!name) {
-    return res.status(400).json({
-      success: false,
-      status : 400,
-      error  : 'Bad Request',
-      message: 'Query parameter "name" is required. Example: /clubs/search?name=AWS'
-    });
+    return next(makeError('Query parameter "name" is required. Example: /clubs/search?name=AWS', 400));
   }
-
   const results = clubs.filter((c) =>
     c.name.toLowerCase().includes(name.toLowerCase())
   );
-
   res.json({
     success: true,
     status : 200,
@@ -109,14 +104,13 @@ router.get('/search', (req, res) => {
   });
 });
 
-// ─── GET /clubs/category{/:name} – Optional parameter (Express 5) ───
-// Without :name  → list all unique categories
-// With    :name  → filter clubs by that category
-router.get('/category{/:name}', (req, res) => {
+// ─── GET /clubs/category{/:name}  (Express 5 optional param) ──
+// Without :name → list all categories
+// With    :name → filter clubs by that category
+router.get('/category{/:name}', (req, res, next) => {
   const { name } = req.params;
 
   if (!name) {
-    // Return distinct categories
     const categories = [...new Set(clubs.map((c) => c.category))];
     return res.json({
       success   : true,
@@ -131,12 +125,7 @@ router.get('/category{/:name}', (req, res) => {
   );
 
   if (results.length === 0) {
-    return res.status(404).json({
-      success : false,
-      status  : 404,
-      error   : 'Not Found',
-      message : `No clubs found in category: "${name}"`
-    });
+    return next(makeError(`No clubs found in category: "${name}"`, 404));
   }
 
   res.json({
@@ -149,13 +138,12 @@ router.get('/category{/:name}', (req, res) => {
 });
 
 // ============================================================
-//  ROUTE CHAINING WITH router.route()
-//  GET /clubs  &  POST /clubs
+//  router.route() – collection:  GET /clubs  &  POST /clubs
 // ============================================================
 router
   .route('/')
+  // GET /clubs – return all clubs
   .get((req, res) => {
-    // GET /clubs – return all clubs
     res.json({
       success: true,
       status : 200,
@@ -163,30 +151,16 @@ router
       data   : clubs
     });
   })
-  .post((req, res) => {
-    // POST /clubs – create a new club
-    const body = req.body;
-    const check = validate(body);
-
-    if (!check.valid) {
-      return res.status(400).json({
-        success: false,
-        status : 400,
-        error  : 'Bad Request',
-        message: check.message || `Missing required fields: ${check.missing.join(', ')}`
-      });
+  // POST /clubs – create a new club (HTTP 201 on success)
+  .post((req, res, next) => {
+    try {
+      validate(req.body);
+    } catch (err) {
+      return next(err);
     }
 
-    const newClub = {
-      id         : nextId++,
-      name       : body.name,
-      category   : body.category,
-      university : body.university,
-      description: body.description,
-      members    : body.members,
-      status     : body.status
-    };
-
+    const { name, category, university, description, members, status } = req.body;
+    const newClub = { id: nextId++, name, category, university, description, members, status };
     clubs.push(newClub);
 
     res.status(201).json({
@@ -198,83 +172,52 @@ router
   });
 
 // ============================================================
-//  ROUTE CHAINING WITH router.route() – single club by ID
-//  GET /clubs/:id  |  PUT /clubs/:id  |  DELETE /clubs/:id
+//  router.route() – single item:  GET / PUT / DELETE /clubs/:id
 // ============================================================
 router
   .route('/:id')
-  .get((req, res) => {
-    // GET /clubs/:id
-    const club = findClub(req.params.id);
-    if (!club) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Club with ID ${req.params.id} does not exist.`
-      });
+  // GET /clubs/:id – async route; throws 404 when not found
+  .get(async (req, res, next) => {
+    try {
+      const club = clubs.find((c) => c.id === parseInt(req.params.id, 10));
+      if (!club) throw makeError(`Club with ID ${req.params.id} does not exist.`, 404);
+      res.json({ success: true, status: 200, data: club });
+    } catch (err) {
+      next(err);
     }
-    res.json({ success: true, status: 200, data: club });
   })
-  .put((req, res) => {
-    // PUT /clubs/:id – full update
-    const club = findClub(req.params.id);
-    if (!club) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Club with ID ${req.params.id} does not exist.`
-      });
+  // PUT /clubs/:id – async route; throws 404 when not found
+  .put(async (req, res, next) => {
+    try {
+      const club = clubs.find((c) => c.id === parseInt(req.params.id, 10));
+      if (!club) throw makeError(`Club with ID ${req.params.id} does not exist.`, 404);
+
+      validate(req.body); // throws 400 on bad input
+
+      const { name, category, university, description, members, status } = req.body;
+      club.name        = name;
+      club.category    = category;
+      club.university  = university;
+      club.description = description;
+      club.members     = members;
+      club.status      = status;
+
+      res.json({ success: true, status: 200, message: 'Club updated successfully.', data: club });
+    } catch (err) {
+      next(err);
     }
-
-    const body  = req.body;
-    const check = validate(body);
-
-    if (!check.valid) {
-      return res.status(400).json({
-        success: false,
-        status : 400,
-        error  : 'Bad Request',
-        message: check.message || `Missing required fields: ${check.missing.join(', ')}`
-      });
-    }
-
-    // Update in place
-    club.name        = body.name;
-    club.category    = body.category;
-    club.university  = body.university;
-    club.description = body.description;
-    club.members     = body.members;
-    club.status      = body.status;
-
-    res.json({
-      success: true,
-      status : 200,
-      message: 'Club updated successfully.',
-      data   : club
-    });
   })
-  .delete(requireAuth, (req, res) => {
-    // DELETE /clubs/:id – protected by requireAuth
-    const index = clubs.findIndex((c) => c.id === parseInt(req.params.id, 10));
-    if (index === -1) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Club with ID ${req.params.id} does not exist.`
-      });
+  // DELETE /clubs/:id – protected by requireAuth; async route
+  .delete(requireAuth, async (req, res, next) => {
+    try {
+      const index = clubs.findIndex((c) => c.id === parseInt(req.params.id, 10));
+      if (index === -1) throw makeError(`Club with ID ${req.params.id} does not exist.`, 404);
+
+      const deleted = clubs.splice(index, 1)[0];
+      res.json({ success: true, status: 200, message: 'Club deleted successfully.', data: deleted });
+    } catch (err) {
+      next(err);
     }
-
-    const deleted = clubs.splice(index, 1)[0];
-
-    res.json({
-      success: true,
-      status : 200,
-      message: 'Club deleted successfully.',
-      data   : deleted
-    });
   });
 
 module.exports = router;

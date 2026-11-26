@@ -2,26 +2,23 @@
 //  middleware.js – CampusConnect
 //  Developer : Mubarak Atheeb | NIM : 20250040223
 //  University: Nusa Putra University
+//  Project   : Midterm – REST API with ExpressJS
 // ============================================================
 
-// ─── Development token (simple, for demonstration purposes) ───
+// Simple development token (required as an Authorization header on DELETE)
 const DEV_TOKEN = 'campusconnect-secret-token-2025';
 
-// ─── 1. Logger Middleware ─────────────────────────────────────
-// Logs HTTP method, URL, timestamp, and IP for every request
+// ─── 1. Logger middleware ─────────────────────────────────────
+// Prints the HTTP method and URL of every incoming request.
 const logger = (req, res, next) => {
-  const timestamp = new Date().toISOString();
-  const method    = req.method;
-  const url       = req.originalUrl;
-  const ip        = req.ip || req.connection.remoteAddress;
-
-  console.log(`[${timestamp}] ${method} ${url}  –  IP: ${ip}`);
+  const ts = new Date().toISOString();
+  console.log(`[${ts}]  ${req.method}  ${req.originalUrl}`);
   next();
 };
 
-// ─── 2. requireAuth Middleware ────────────────────────────────
-// Protects DELETE routes; expects header:
-//   Authorization: Bearer campusconnect-secret-token-2025
+// ─── 2. requireAuth middleware ────────────────────────────────
+// Protects DELETE routes.
+// The client must send:  Authorization: Bearer campusconnect-secret-token-2025
 const requireAuth = (req, res, next) => {
   const authHeader = req.headers['authorization'];
 
@@ -30,11 +27,10 @@ const requireAuth = (req, res, next) => {
       success: false,
       status : 401,
       error  : 'Unauthorized',
-      message: 'Authorization header is missing. Please provide a valid token.'
+      message: 'Authorization header is missing. Provide: Authorization: Bearer <token>'
     });
   }
 
-  // Accept both "Bearer <token>" and bare "<token>" formats
   const token = authHeader.startsWith('Bearer ')
     ? authHeader.slice(7).trim()
     : authHeader.trim();
@@ -51,8 +47,8 @@ const requireAuth = (req, res, next) => {
   next();
 };
 
-// ─── 3. notFound Middleware ───────────────────────────────────
-// Catches any URL that did not match a registered route
+// ─── 3. notFound middleware ───────────────────────────────────
+// Handles any URL that did not match a registered route → HTTP 404.
 const notFound = (req, res, next) => {
   res.status(404).json({
     success: false,
@@ -62,19 +58,21 @@ const notFound = (req, res, next) => {
   });
 };
 
-// ─── 4. errorHandler Middleware ───────────────────────────────
-// Must use exactly four parameters so Express recognises it
-// as an error-handling middleware. Must be registered last.
+// ─── 4. errorHandler middleware ───────────────────────────────
+// MUST have exactly four parameters so Express recognises it
+// as an error-handling middleware.
+// MUST be registered last in index.js.
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
   console.error('[ERROR]', err.message || err);
 
-  const statusCode = err.status || err.statusCode || 500;
+  const status = err.status || err.statusCode || 500;
 
-  res.status(statusCode).json({
+  // Custom error response format used consistently (+2 bonus)
+  res.status(status).json({
     success: false,
-    status : statusCode,
-    error  : err.name || 'Internal Server Error',
+    status,
+    error  : err.name || 'Error',
     message: err.message || 'An unexpected error occurred.'
   });
 };

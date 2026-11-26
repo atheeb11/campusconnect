@@ -1,37 +1,38 @@
 # CampusConnect – Student Club Management API
 
-<p align="center">
-  <strong>Midterm Project – REST API with ExpressJS</strong><br/>
-  Nusa Putra University &nbsp;|&nbsp; 2025
-</p>
+> **Midterm Project – REST API with ExpressJS**
 
 ---
 
 ## 👤 Developer Information
 
-| Field       | Detail                    |
-|-------------|---------------------------|
-| **Name**    | Mubarak Atheeb            |
-| **NIM**     | 20250040223               |
-| **University** | Nusa Putra University  |
-| **Course**  | Midterm Project – REST API with ExpressJS |
+| Field        | Detail                        |
+|--------------|-------------------------------|
+| **Name**     | Mubarak Atheeb                |
+| **NIM**      | 20250040223                   |
+| **University** | Nusa Putra University       |
+| **Theme**    | Student Club Management       |
+| **Resource** | `/clubs`  (bonus: `/events`)  |
 
 ---
 
 ## 📋 Project Description
 
-**CampusConnect** is a professional RESTful API for managing student clubs and events at a university. It is built with **Node.js** and **Express.js v5**, using in-memory JavaScript arrays as the data store (no database required). The API supports full CRUD operations, search, category filtering, authentication middleware, and a wildcard route.
+**CampusConnect** is a RESTful API that manages student clubs and their events at Nusa Putra University.  
+It is built with **Node.js** and **Express.js v5**, using in-memory JavaScript arrays as the data store (no database).  
+The API supports full CRUD, search, category filtering, token-based auth, and proper error handling.
 
 ---
 
-## 🛠 Technologies
+## 🛠 Technology Stack
 
-| Technology    | Version  |
-|---------------|----------|
-| Node.js       | ≥ 18.x   |
-| Express.js    | ^5.1.0   |
-| JavaScript    | CommonJS |
-| Nodemon (dev) | ^3.1.0   |
+| Technology     | Detail              |
+|----------------|---------------------|
+| Runtime        | Node.js ≥ 18.x      |
+| Framework      | Express.js ^5.1.0   |
+| Language       | JavaScript (CommonJS)|
+| Dev dependency | Nodemon ^3.1.0      |
+| Data store     | In-memory arrays    |
 
 ---
 
@@ -39,17 +40,14 @@
 
 ```
 CampusConnect/
-│
-├── index.js          # Entry point – server setup & route mounting
-├── middleware.js     # Logger, requireAuth, notFound, errorHandler
-├── package.json      # Project manifest & scripts
-├── README.md         # This file
-│
+├── index.js          ← starts the server: middleware → routes → 404 → error handler
+├── middleware.js     ← logger, requireAuth, notFound, errorHandler
 ├── routes/
-│   ├── clubs.js      # Club Management Router
-│   └── events.js     # Event Management Router (Bonus)
-│
-└── screenshots/      # Postman test screenshots (optional)
+│   ├── clubs.js      ← main resource routes + data array
+│   └── events.js     ← bonus resource routes + data array
+├── package.json
+├── README.md
+└── screenshots/      ← Postman screenshots for every route
 ```
 
 ---
@@ -57,85 +55,80 @@ CampusConnect/
 ## ⚙️ Installation
 
 ```bash
-# 1. Clone or navigate to the project folder
+# Navigate into the project folder
 cd CampusConnect
 
-# 2. Install dependencies
+# Install dependencies (Express 5 + nodemon)
 npm install
 ```
 
 ---
 
-## 🚀 Running the Server
+## 🚀 How to Run the Server
 
-### Development (auto-reload with nodemon)
 ```bash
+# Development mode (auto-reload on file change)
 npm run dev
-```
 
-### Production
-```bash
+# Production mode
 npm start
 ```
 
 The server starts at: **http://localhost:3000**
 
+You will see:
+```
+╔══════════════════════════════════════════════════════════╗
+║       CampusConnect API  –  Server Started               ║
+║  Developer  : Mubarak Atheeb                             ║
+║  NIM        : 20250040223                                ║
+║  University : Nusa Putra University                      ║
+║  Running at : http://localhost:3000                      ║
+╚══════════════════════════════════════════════════════════╝
+```
+
+---
+
+## 📡 List of Routes
+
+### Core Routes (required by scoresheet)
+
+| No | Method   | Path                        | What it does                                      | Success Code |
+|----|----------|-----------------------------|---------------------------------------------------|:---:|
+| 1  | GET      | `/`                         | Welcome message with developer name & theme       | 200 |
+| 2  | GET      | `/clubs`                    | List all clubs                                    | 200 |
+| 3  | GET      | `/clubs/:id`                | Get one club; unknown id returns 404              | 200 |
+| 4  | POST     | `/clubs`                    | Add a new club; missing field returns 400         | 201 |
+| 5  | PUT      | `/clubs/:id`                | Update a club; unknown id returns 404             | 200 |
+| 6  | DELETE   | `/clubs/:id`                | Delete a club; needs auth header, else 401        | 200 |
+| 7  | GET      | `/clubs/category{/:name}`   | Filter by category (optional param)               | 200 |
+| 8  | GET      | `/files/*path`              | Show wildcard path as an array                    | 200 |
+| 9  | GET      | *any unknown URL*           | Returns 404 from notFound handler                 | 404 |
+
+### Bonus Routes
+
+| No | Method   | Path                        | What it does                       | Bonus |
+|----|----------|-----------------------------|------------------------------------|:-----:|
+| B1 | GET      | `/clubs/search?name=`       | Search clubs by name (query param) | +3    |
+| B2 | GET      | `/events`                   | List all events                    | +5    |
+| B3 | GET      | `/events/:id`               | Get one event                      | +5    |
+| B4 | POST     | `/events`                   | Create an event                    | +5    |
+| B5 | PUT      | `/events/:id`               | Update an event                    | +5    |
+| B6 | DELETE   | `/events/:id`               | Delete an event (auth required)    | +5    |
+| B7 | *all*    | Consistent error format     | Same `{success,status,error,message}` on every error | +2 |
+
 ---
 
 ## 🔐 Authorization
 
-DELETE routes are protected. Add the following header to your Postman request:
+DELETE routes are protected. Add the following header:
 
-| Header          | Value                                    |
-|-----------------|------------------------------------------|
-| `Authorization` | `Bearer campusconnect-secret-token-2025` |
+```
+Authorization: Bearer campusconnect-secret-token-2025
+```
 
-Omitting or using a wrong token returns **HTTP 401 Unauthorized**.
-
----
-
-## 📡 API Endpoints
-
-### Root
-
-| Method | URL | Description |
-|--------|-----|-------------|
-| GET    | `/` | Welcome message with all endpoints listed |
-
----
-
-### 🎓 Clubs  (`/clubs`)
-
-| Method | URL | Auth | Description |
-|--------|-----|------|-------------|
-| GET    | `/clubs`                    | —    | Get all clubs |
-| GET    | `/clubs/:id`                | —    | Get club by ID |
-| POST   | `/clubs`                    | —    | Create a new club |
-| PUT    | `/clubs/:id`                | —    | Update an existing club |
-| DELETE | `/clubs/:id`                | ✅   | Delete a club |
-| GET    | `/clubs/category`           | —    | List all categories |
-| GET    | `/clubs/category/:name`     | —    | Filter clubs by category |
-| GET    | `/clubs/search?name=<query>`| —    | Search clubs by name |
-
----
-
-### 📅 Events  (`/events`)  — Bonus +5
-
-| Method | URL | Auth | Description |
-|--------|-----|------|-------------|
-| GET    | `/events`      | —  | Get all events |
-| GET    | `/events/:id`  | —  | Get event by ID |
-| POST   | `/events`      | —  | Create a new event |
-| PUT    | `/events/:id`  | —  | Update an event |
-| DELETE | `/events/:id`  | ✅ | Delete an event |
-
----
-
-### 🗂 Wildcard
-
-| Method | URL | Description |
-|--------|-----|-------------|
-| GET    | `/files/*path` | Named wildcard – returns path segments as an array |
+Without the header → **HTTP 401 Unauthorized**  
+With the correct token → **HTTP 200 OK**
 
 ---
 
@@ -153,13 +146,13 @@ Omitting or using a wrong token returns **HTTP 401 Unauthorized**.
 }
 ```
 
-### PUT /clubs/:id
+### PUT /clubs/1
 ```json
 {
   "name": "AWS Student Builder Club",
   "category": "Technology",
   "university": "Nusa Putra University",
-  "description": "Updated description for the AWS club.",
+  "description": "Updated description.",
   "members": 55,
   "status": "active"
 }
@@ -181,63 +174,50 @@ Omitting or using a wrong token returns **HTTP 401 Unauthorized**.
 
 ## ⚠️ Error Response Format
 
-All errors follow a consistent format (+2 bonus):
+All errors use the **same custom format** (+2 bonus):
 
 ```json
 {
   "success": false,
   "status": 404,
-  "error": "Not Found",
+  "error": "Error",
   "message": "Club with ID 99 does not exist."
 }
 ```
 
-| Status | Meaning                         |
-|--------|---------------------------------|
-| 200    | OK                              |
-| 201    | Created                         |
-| 400    | Bad Request (validation failed) |
-| 401    | Unauthorized (missing/bad token)|
-| 404    | Resource not found              |
-| 500    | Internal server error           |
+| Status | Trigger                                       |
+|--------|-----------------------------------------------|
+| 200    | Successful GET / PUT / DELETE                 |
+| 201    | Successful POST (resource created)            |
+| 400    | Missing or invalid field in request body      |
+| 401    | Missing or wrong Authorization header         |
+| 404    | Resource ID not found, or unknown URL         |
+| 500    | Unexpected server error                       |
 
 ---
 
-## 🧪 Postman Testing Guide
+## 🧪 Postman Testing Checklist
 
-### Setup
-1. Import a new collection in Postman called **CampusConnect**.
-2. Set `Base URL` variable to `http://localhost:3000`.
-
-### Test Cases
-
-| # | Test | Method | URL | Expected |
-|---|------|--------|-----|----------|
-| 1  | Get all clubs | GET | `/clubs` | 200 + array of 5 clubs |
-| 2  | Get club by ID | GET | `/clubs/1` | 200 + club object |
-| 3  | Create club | POST | `/clubs` | 201 + new club |
-| 4  | Update club | PUT | `/clubs/1` | 200 + updated club |
-| 5  | Delete without token | DELETE | `/clubs/1` | 401 Unauthorized |
-| 6  | Delete with token | DELETE | `/clubs/1` | 200 + deleted club |
-| 7  | Missing fields | POST | `/clubs` (empty body) | 400 Bad Request |
-| 8  | Unknown ID | GET | `/clubs/999` | 404 Not Found |
-| 9  | Unknown URL | GET | `/unknown` | 404 Not Found |
-| 10 | List categories | GET | `/clubs/category` | 200 + categories array |
-| 11 | Filter by category | GET | `/clubs/category/Technology` | 200 + filtered clubs |
-| 12 | Search clubs | GET | `/clubs/search?name=AWS` | 200 + matching clubs |
-| 13 | Get all events | GET | `/events` | 200 + array of 5 events |
-| 14 | Get event by ID | GET | `/events/1` | 200 + event object |
-| 15 | Create event | POST | `/events` | 201 + new event |
-| 16 | Update event | PUT | `/events/1` | 200 + updated event |
-| 17 | Delete event (no token) | DELETE | `/events/1` | 401 Unauthorized |
-| 18 | Delete event (with token) | DELETE | `/events/1` | 200 + deleted event |
-| 19 | Wildcard route | GET | `/files/docs/api/v1` | 200 + path segments |
-
-### Authorization Header (for DELETE tests)
-```
-Key   : Authorization
-Value : Bearer campusconnect-secret-token-2025
-```
+| # | Test                              | Method   | URL                                    | Expected |
+|---|-----------------------------------|----------|----------------------------------------|:--------:|
+| 1 | Welcome                           | GET      | `http://localhost:3000/`               | 200      |
+| 2 | All clubs                         | GET      | `http://localhost:3000/clubs`          | 200      |
+| 3 | Club by ID                        | GET      | `http://localhost:3000/clubs/1`        | 200      |
+| 4 | Unknown club ID                   | GET      | `http://localhost:3000/clubs/999`      | **404**  |
+| 5 | Create club (valid body)          | POST     | `http://localhost:3000/clubs`          | **201**  |
+| 6 | Create club (empty body)          | POST     | `http://localhost:3000/clubs`          | **400**  |
+| 7 | Update club                       | PUT      | `http://localhost:3000/clubs/1`        | 200      |
+| 8 | Delete (no token)                 | DELETE   | `http://localhost:3000/clubs/1`        | **401**  |
+| 9 | Delete (with token)               | DELETE   | `http://localhost:3000/clubs/1`        | 200      |
+| 10| List categories                   | GET      | `http://localhost:3000/clubs/category` | 200      |
+| 11| Filter by category                | GET      | `http://localhost:3000/clubs/category/Technology` | 200 |
+| 12| Search clubs                      | GET      | `http://localhost:3000/clubs/search?name=AWS` | 200 |
+| 13| Wildcard path                     | GET      | `http://localhost:3000/files/docs/api` | 200      |
+| 14| Unknown URL                       | GET      | `http://localhost:3000/unknown`        | **404**  |
+| 15| All events                        | GET      | `http://localhost:3000/events`         | 200      |
+| 16| Create event                      | POST     | `http://localhost:3000/events`         | **201**  |
+| 17| Delete event (no token)           | DELETE   | `http://localhost:3000/events/1`       | **401**  |
+| 18| Delete event (with token)         | DELETE   | `http://localhost:3000/events/1`       | 200      |
 
 ---
 

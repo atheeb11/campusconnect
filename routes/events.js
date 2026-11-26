@@ -1,14 +1,15 @@
 // ============================================================
-//  routes/events.js – Event Management Router  (Bonus +5)
+//  routes/events.js  –  Event Management Router  (+5 bonus)
 //  Developer : Mubarak Atheeb | NIM : 20250040223
 //  University: Nusa Putra University
+//  Project   : Midterm – REST API with ExpressJS
 // ============================================================
 
-const express      = require('express');
-const router       = express.Router();
+const express         = require('express');
+const router          = express.Router();
 const { requireAuth } = require('../middleware');
 
-// ─── In-Memory Data Store ────────────────────────────────────
+// ─── In-Memory Data Store ─────────────────────────────────────
 let events = [
   {
     id          : 1,
@@ -59,143 +60,90 @@ let events = [
 
 let nextId = 6;
 
-// ─── Helper: find event by ID ─────────────────────────────────
-const findEvent = (id) => events.find((e) => e.id === parseInt(id, 10));
+// ─── Helper: build a typed error ──────────────────────────────
+const makeError = (message, status) => {
+  const err  = new Error(message);
+  err.status = status;
+  return err;
+};
 
-// ─── Required fields ──────────────────────────────────────────
-const REQUIRED_FIELDS = ['name', 'clubId', 'location', 'date', 'participants', 'status'];
+// ─── Validation ───────────────────────────────────────────────
+const REQUIRED = ['name', 'clubId', 'location', 'date', 'participants', 'status'];
 
-// ─── Validation helper ────────────────────────────────────────
 const validate = (body) => {
-  const missing = REQUIRED_FIELDS.filter((f) => body[f] === undefined || body[f] === '');
+  const missing = REQUIRED.filter((f) => body[f] === undefined || body[f] === '');
   if (missing.length > 0) {
-    return { valid: false, missing };
+    throw makeError(`Missing required fields: ${missing.join(', ')}`, 400);
   }
   if (typeof body.participants !== 'number' || body.participants < 0) {
-    return { valid: false, message: '"participants" must be a non-negative number.' };
+    throw makeError('"participants" must be a non-negative number.', 400);
   }
-  return { valid: true };
 };
 
 // ============================================================
-//  ROUTE CHAINING – GET /events  &  POST /events
+//  router.route() – collection:  GET /events  &  POST /events
 // ============================================================
 router
   .route('/')
   .get((req, res) => {
-    res.json({
-      success: true,
-      status : 200,
-      count  : events.length,
-      data   : events
-    });
+    res.json({ success: true, status: 200, count: events.length, data: events });
   })
-  .post((req, res) => {
-    const body  = req.body;
-    const check = validate(body);
-
-    if (!check.valid) {
-      return res.status(400).json({
-        success: false,
-        status : 400,
-        error  : 'Bad Request',
-        message: check.message || `Missing required fields: ${check.missing.join(', ')}`
-      });
+  .post((req, res, next) => {
+    try {
+      validate(req.body);
+    } catch (err) {
+      return next(err);
     }
-
-    const newEvent = {
-      id          : nextId++,
-      name        : body.name,
-      clubId      : body.clubId,
-      location    : body.location,
-      date        : body.date,
-      participants: body.participants,
-      status      : body.status
-    };
-
+    const { name, clubId, location, date, participants, status } = req.body;
+    const newEvent = { id: nextId++, name, clubId, location, date, participants, status };
     events.push(newEvent);
-
-    res.status(201).json({
-      success: true,
-      status : 201,
-      message: 'Event created successfully.',
-      data   : newEvent
-    });
+    res.status(201).json({ success: true, status: 201, message: 'Event created successfully.', data: newEvent });
   });
 
 // ============================================================
-//  ROUTE CHAINING – single event by ID
+//  router.route() – single item:  GET / PUT / DELETE /events/:id
 // ============================================================
 router
   .route('/:id')
-  .get((req, res) => {
-    const event = findEvent(req.params.id);
-    if (!event) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Event with ID ${req.params.id} does not exist.`
-      });
+  .get(async (req, res, next) => {
+    try {
+      const event = events.find((e) => e.id === parseInt(req.params.id, 10));
+      if (!event) throw makeError(`Event with ID ${req.params.id} does not exist.`, 404);
+      res.json({ success: true, status: 200, data: event });
+    } catch (err) {
+      next(err);
     }
-    res.json({ success: true, status: 200, data: event });
   })
-  .put((req, res) => {
-    const event = findEvent(req.params.id);
-    if (!event) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Event with ID ${req.params.id} does not exist.`
-      });
+  .put(async (req, res, next) => {
+    try {
+      const event = events.find((e) => e.id === parseInt(req.params.id, 10));
+      if (!event) throw makeError(`Event with ID ${req.params.id} does not exist.`, 404);
+
+      validate(req.body); // throws 400 on bad input
+
+      const { name, clubId, location, date, participants, status } = req.body;
+      event.name         = name;
+      event.clubId       = clubId;
+      event.location     = location;
+      event.date         = date;
+      event.participants = participants;
+      event.status       = status;
+
+      res.json({ success: true, status: 200, message: 'Event updated successfully.', data: event });
+    } catch (err) {
+      next(err);
     }
-
-    const body  = req.body;
-    const check = validate(body);
-
-    if (!check.valid) {
-      return res.status(400).json({
-        success: false,
-        status : 400,
-        error  : 'Bad Request',
-        message: check.message || `Missing required fields: ${check.missing.join(', ')}`
-      });
-    }
-
-    event.name         = body.name;
-    event.clubId       = body.clubId;
-    event.location     = body.location;
-    event.date         = body.date;
-    event.participants = body.participants;
-    event.status       = body.status;
-
-    res.json({
-      success: true,
-      status : 200,
-      message: 'Event updated successfully.',
-      data   : event
-    });
   })
-  .delete(requireAuth, (req, res) => {
-    const index = events.findIndex((e) => e.id === parseInt(req.params.id, 10));
-    if (index === -1) {
-      return res.status(404).json({
-        success: false,
-        status : 404,
-        error  : 'Not Found',
-        message: `Event with ID ${req.params.id} does not exist.`
-      });
+  .delete(requireAuth, async (req, res, next) => {
+    try {
+      const index = events.findIndex((e) => e.id === parseInt(req.params.id, 10));
+      if (index === -1) throw makeError(`Event with ID ${req.params.id} does not exist.`, 404);
+
+      const deleted = events.splice(index, 1)[0];
+      res.json({ success: true, status: 200, message: 'Event deleted successfully.', data: deleted });
+    } catch (err) {
+      next(err);
     }
-
-    const deleted = events.splice(index, 1)[0];
-
-    res.json({
-      success: true,
-      status : 200,
-      message: 'Event deleted successfully.',
-      data   : deleted
-    });
   });
 
 module.exports = router;

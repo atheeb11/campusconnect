@@ -2,103 +2,114 @@
 //  index.js – CampusConnect Entry Point
 //  Developer : Mubarak Atheeb | NIM : 20250040223
 //  University: Nusa Putra University
-//  Project   : Midterm Project – REST API with ExpressJS
+//  Project   : Midterm – REST API with ExpressJS
+//
+//  Middleware order (must be in this order):
+//    1. express.json()   – parse request bodies
+//    2. logger           – log every request
+//    3. routes           – handle business logic
+//    4. notFound         – catch unknown URLs → 404
+//    5. errorHandler     – catch all errors (4 params, LAST)
 // ============================================================
 
 const express = require('express');
 
-// ─── Import middleware ────────────────────────────────────────
+// ─── Middleware ───────────────────────────────────────────────
 const { logger, notFound, errorHandler } = require('./middleware');
 
-// ─── Import routers ───────────────────────────────────────────
+// ─── Routers ──────────────────────────────────────────────────
 const clubsRouter  = require('./routes/clubs');
 const eventsRouter = require('./routes/events');
 
-// ─── Create Express application ───────────────────────────────
 const app  = express();
-// Render injects PORT via environment variable; fall back to 3000 locally
-const PORT = process.env.PORT || 3000;
+const PORT = 3000;
 
 // ============================================================
 //  GLOBAL MIDDLEWARE
 // ============================================================
 
-// Parse incoming JSON request bodies
+// Allow the API to read JSON request bodies (e.g. POST / PUT)
 app.use(express.json());
 
-// Log every request to the terminal
+// Log method + URL for every incoming request
 app.use(logger);
 
 // ============================================================
 //  ROUTES
 // ============================================================
 
-// Welcome / root route
+// GET /  –  Welcome message (required by scoresheet, row 1)
 app.get('/', (req, res) => {
   res.json({
-    success  : true,
-    status   : 200,
-    developer: 'Mubarak Atheeb',
-    nim      : '20250040223',
+    success   : true,
+    status    : 200,
+    message   : 'Welcome to CampusConnect – Student Club Management API',
+    developer : 'Mubarak Atheeb',
+    nim       : '20250040223',
     university: 'Nusa Putra University',
-    project  : 'CampusConnect – Student Club Management API',
-    version  : '1.0.0',
-    endpoints: {
-      clubs : {
-        'GET    /clubs'               : 'Get all clubs',
-        'GET    /clubs/:id'           : 'Get club by ID',
-        'POST   /clubs'               : 'Create a new club',
-        'PUT    /clubs/:id'           : 'Update a club',
-        'DELETE /clubs/:id'           : 'Delete a club (auth required)',
-        'GET    /clubs/category{/:name}': 'List categories or filter by category',
-        'GET    /clubs/search?name='  : 'Search clubs by name'
+    theme     : 'Student Club Management',
+    version   : '1.0.0',
+    endpoints : {
+      clubs: {
+        'GET    /clubs'                  : 'List all clubs',
+        'GET    /clubs/:id'              : 'Get one club (404 if unknown)',
+        'POST   /clubs'                  : 'Add a new club (400 if fields missing)',
+        'PUT    /clubs/:id'              : 'Update a club (404 if unknown)',
+        'DELETE /clubs/:id'              : 'Delete a club (401 without token)',
+        'GET    /clubs/category{/:name}' : 'Filter by category (optional param)',
+        'GET    /clubs/search?name='     : 'Search clubs by name'
       },
       events: {
-        'GET    /events'     : 'Get all events',
-        'GET    /events/:id' : 'Get event by ID',
-        'POST   /events'     : 'Create a new event',
+        'GET    /events'     : 'List all events',
+        'GET    /events/:id' : 'Get one event (404 if unknown)',
+        'POST   /events'     : 'Add a new event',
         'PUT    /events/:id' : 'Update an event',
-        'DELETE /events/:id' : 'Delete an event (auth required)'
+        'DELETE /events/:id' : 'Delete an event (401 without token)'
       },
       wildcard: {
-        'GET /files/*path': 'Named wildcard – returns the requested path as an array'
+        'GET /files/*path': 'Returns the matched path as an array'
       }
     },
     auth: {
-      header: 'Authorization',
-      format: 'Bearer campusconnect-secret-token-2025',
-      note  : 'Required for DELETE requests'
+      header : 'Authorization',
+      format : 'Bearer campusconnect-secret-token-2025',
+      note   : 'Required only for DELETE requests'
     }
   });
 });
 
-// ─── Mount club and event routers ────────────────────────────
+// Mount routers at their base paths
 app.use('/clubs',  clubsRouter);
 app.use('/events', eventsRouter);
 
-// ─── Named Wildcard Route (Express 5) ────────────────────────
-// GET /files/*path  → returns the matched path as an array
+// ─── Named Wildcard Route (Express 5)  ────────────────────────
+// GET /files/*path  →  returns the wildcard path as an array
+// Example: GET /files/docs/api/v1  →  ["docs","api","v1"]
+//
+// In Express 5, named wildcards (*path) may return a string or
+// an array depending on the router. We normalise both cases.
 app.get('/files/*path', (req, res) => {
-  // In Express 5 a named wildcard is accessed via req.params
-  const rawPath  = req.params.path;                      // e.g. "docs/api/v1"
-  const segments = rawPath ? rawPath.split('/') : [];    // split into array
+  // Express 5 may return an array for wildcard params
+  const raw      = req.params.path;
+  const rawPath  = Array.isArray(raw) ? raw.join('/') : (raw || '');
+  const segments = rawPath ? rawPath.split('/') : [];
 
   res.json({
-    success    : true,
-    status     : 200,
+    success      : true,
+    status       : 200,
     requestedPath: rawPath,
     pathSegments : segments
   });
 });
 
 // ============================================================
-//  ERROR HANDLING  (must come after all routes)
+//  ERROR PIPELINE  –  must come AFTER all routes
 // ============================================================
 
-// 404 – unknown route handler
+// 404 handler – catches any URL that did not match above
 app.use(notFound);
 
-// Global error handler (4-param signature – must be last)
+// Global error handler – 4 parameters, registered last
 app.use(errorHandler);
 
 // ============================================================
@@ -106,16 +117,16 @@ app.use(errorHandler);
 // ============================================================
 const server = app.listen(PORT, () => {
   console.log('');
-  console.log('╔══════════════════════════════════════════════════════╗');
-  console.log('║          CampusConnect API  –  Server Started        ║');
-  console.log('╠══════════════════════════════════════════════════════╣');
-  console.log(`║  Developer  : Mubarak Atheeb                         ║`);
-  console.log(`║  NIM        : 20250040223                            ║`);
-  console.log(`║  University : Nusa Putra University                  ║`);
-  console.log('╠══════════════════════════════════════════════════════╣');
-  console.log(`║  Server     : http://localhost:${PORT}                   ║`);
-  console.log(`║  Status     : Running ✓                              ║`);
-  console.log('╚══════════════════════════════════════════════════════╝');
+  console.log('╔══════════════════════════════════════════════════════════╗');
+  console.log('║       CampusConnect API  –  Server Started               ║');
+  console.log('╠══════════════════════════════════════════════════════════╣');
+  console.log('║  Developer  : Mubarak Atheeb                             ║');
+  console.log('║  NIM        : 20250040223                                ║');
+  console.log('║  University : Nusa Putra University                      ║');
+  console.log('║  Theme      : Student Club Management                    ║');
+  console.log('╠══════════════════════════════════════════════════════════╣');
+  console.log(`║  Running at : http://localhost:${PORT}                       ║`);
+  console.log('╚══════════════════════════════════════════════════════════╝');
   console.log('');
 });
 
