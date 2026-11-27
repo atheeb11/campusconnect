@@ -73,6 +73,9 @@ const makeError = (message, status) => {
 const REQUIRED = ['name', 'category', 'university', 'description', 'members', 'status'];
 
 const validate = (body) => {
+  if (!body || typeof body !== 'object') {
+    throw makeError('Request body is required. Please send a JSON body.', 400);
+  }
   const missing = REQUIRED.filter((f) => body[f] === undefined || body[f] === '');
   if (missing.length > 0) {
     throw makeError(`Missing required fields: ${missing.join(', ')}`, 400);
